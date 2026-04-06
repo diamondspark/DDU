@@ -1,0 +1,186 @@
+# =============================================================================
+# DDU  —  Active Learning Virtual Screening
+# =============================================================================
+# Edit the values below, then run:
+#
+#   vinaAL-run config/params.yml
+#
+# For a dry run (shows settings without executing):
+#
+#   vinaAL-run config/params.yml --dry-run
+#
+# Secrets (never put these in this file):
+#   export WANDB_API_KEY="your_key"
+#   export WANDB_MODE="online"        # or "disabled" for no logging
+#   export QUICKVINA_PATH="/path/to/QuickVina2-GPU-2-1"
+#   export VINAL_DATA_DIR="/path/to/data"   # dir with ZINC15 CSV
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
+# Global settings
+# -----------------------------------------------------------------------------
+global_params:
+
+  # Protein target PDB ID.
+  target: "7FEZ" #"11YO"  #"6iiu"
+
+  # Neural network architecture.
+  # Options: mlp3K | mlpTx | molformer | molformer_ah | molformer_dr
+  # mlp3K / mlpTx  — fast, Morgan-fingerprint MLPs (good for prototyping)
+  # molformer_dr (MoLFormer-DR) — best accuracy, needs GPU + HuggingFace download
+  # molformer_ah (MoLFormer-AH) — alternative attention-head variant
+  model_architecture: "molformer_dr"
+
+  # Loss function: crossentropy | focal
+  # focal is recommended for highly imbalanced active/inactive ratios
+  loss: "crossentropy"
+
+  # Docking program (only vina is currently supported)
+  dock_pgm: "vina"
+
+  # Experiment label — used to name the output directory and W&B run
+  expt_name: "DUDE"
+
+  # W&B project name — all runs from this config go into this project
+  wandb_project: "vinaAL"
+
+  # Where to write all experiment output (checkpoints, logs, pickles)
+  project_path: "./runs"
+
+  # Directory containing molecule library CSV/PKL files.
+  # Leave empty to use the VINAL_DATA_DIR environment variable instead.
+  data_dir: ""  # set this, or export VINAL_DATA_DIR
+
+  # Molecule library to screen. Absolute path, or filename relative to data_dir.
+  # Leave empty to auto-select: bundled ZINC15/Enamine libraries for known targets,
+  # or ZINC15_1M_smiles_12tgt_vina.csv as default for any custom PDB ID.
+  molecule_library: ""
+
+  # Internal paths (change only if you moved the repo)
+  code_path: "."
+  env_name: ""
+
+
+# -----------------------------------------------------------------------------
+# Active learning settings
+# -----------------------------------------------------------------------------
+al_params:
+
+  # Acquisition function — how to rank unlabelled molecules each iteration.
+  # Options: greedy | random | entropy | least_confidence | margin | ucb | unc | bald
+  # bald   — Bayesian Active Learning by Disagreement (best, needs MC-Dropout)
+  # greedy — selects highest predicted P(active); fast, strong baseline
+  # unc    — MC-Dropout standard deviation; uncertainty sampling
+  acquisition_function: "bald"
+
+  # Number of molecules labelled in iteration 0 (seed set size)
+  initial_budget: 50 # 20000
+
+  # Number of molecules acquired (docked) per AL iteration
+  al_budget: 100
+
+  # Total number of AL iterations (including iteration 0)
+  # Total molecules docked ≈ initial_budget + (n_iterations - 1) * al_budget
+  n_iterations: 1 #30
+
+  # Drop-DB: remove low-uncertainty molecules from the unlabelled pool.
+  # Reduces pool size over time; useful for very large libraries.
+  drop_db: false
+  drop_db_recall: true
+
+  model_retrain: true
+  test_rand_samples: false
+  final_docking: true
+  final_docking_top_k: 200 #00
+  final_docking_tolerance: 0.1
+
+  # Clear previous iteration(s) results to save disk space. 
+  # Only recommended if you don't need to inspect intermediate results.
+  # Maybe necessary when working with very large libraries. 
+  clear_prev_iterations: true
+  clear_iter_model_files: false
+  clear_iter_remove_vina_results: false
+
+
+# -----------------------------------------------------------------------------
+# Compute environment
+# -----------------------------------------------------------------------------
+compute_params:
+
+  # "local"  — workstation with 1–8 GPUs (subprocesses, CUDA_VISIBLE_DEVICES)
+  # "slurm"  — HPC cluster with SLURM scheduler (sbatch jobs)
+  mode: "slurm" 
+
+  # Number of GPUs to use for docking and inference parallelism.
+  # local mode: must not exceed the number of GPUs on your machine.
+  # slurm mode: one sbatch job / one array task per GPU.
+  num_gpus: 40
+
+  # --- SLURM-only settings (ignored in local mode) ---
+  slurm_partition: "gpu-bigmem"
+  slurm_time_docking: "48:00:00"
+  slurm_time_inference: "24:00:00"
+  slurm_mem_docking: "50000M"
+  slurm_mem_inference: "20000M"
+  slurm_exclude_nodes: ""    # e.g. "gn17,gn18"
+
+
+# -----------------------------------------------------------------------------
+# Model hyperparameters
+# -----------------------------------------------------------------------------
+model_hps:
+
+  # Training epochs per AL iteration (early stopping may halt sooner)
+  n_epochs: 40
+
+  # Learning rate
+  lr: 0.0001
+
+  # Mini-batch size for training
+  batch_size: 512
+
+  # Early stopping patience (epochs without val-loss improvement before stop)
+  patience: 3
+
+  # Optimiser: adam | adamw
+  optimizer: "adam"
+
+  # Target preparation & caching
+  # For the 17 legacy targets: set target_cache_dir to your existing docking directory
+  # (the one containing 6iiu/, 4yay/, etc.) and box coords will load from built-in values.
+  # For any new PDB ID: the receptor is downloaded from RCSB, prepared via
+  # mk_prepare_receptor.py, and cached here — subsequent runs are instant.
+  target_cache_dir: "/groups/cherkasvgrp/Student_backup/mkpandey/My_Projects/DDSgroups/VinaAL/docking"
+  autobox_padding: 8.0        # Å padding on each side of co-crystal ligand for binding box
+  keep_waters: false           # retain crystallographic waters in receptor
+  ligand_resname: ""           # empty = auto-select largest organic HET residue
+  prepare_receptor_cmd: ""     # empty = auto-detect mk_prepare_receptor.py from PATH
+
+  # Path to QuickVina2-GPU binary. Leave empty to use QUICKVINA_PATH env var.
+  vina_path: ""  # set this, or export QUICKVINA_PATH
+
+  # Path to the directory containing QuickVina2-GPU OpenCL kernel files
+  # (Kernel1_Opt.bin, Kernel2_Opt.bin). Leave empty to use VINAL_OPENCL_PATH env var.
+  opencl_binary_path: ""  # set this, or export VINAL_OPENCL_PATH
+
+  # Use pre-computed docking scores from molecule library CSV (true, recommended for ZINC15)
+  # or dock molecules live with QuickVina2-GPU (false, for novel libraries).
+  # Only applies if the molecule CSV has a '{target}_dockscores' column.
+  # Live docking is slower but allows screening custom molecule sets.
+  use_precomputed_scores: false #true
+
+
+# -----------------------------------------------------------------------------
+# Docking score threshold
+# -----------------------------------------------------------------------------
+threshold_params:
+
+  # fixed_cutoff: true  → use given_cutoff as the active/inactive boundary
+  # fixed_cutoff: false → derive cutoff dynamically (1st percentile of scores)
+  fixed_cutoff: true
+
+  # Docking score threshold in kcal/mol (lower = stronger binder = active).
+  # Set to null for dynamic mode (fixed_cutoff must also be false).
+  # Typical values: -7.0 (loose) to -9.0 (strict)
+  given_cutoff: -6.5 #null

@@ -1,0 +1,55 @@
+# Portable baseline config for vinaAL
+# Copy to config/params.yml (or pass directly to vinaAL-run)
+
+global_params:
+  target: "6iiu"
+  model_architecture: "molformer_dr"
+  loss: "crossentropy"
+  dock_pgm: "vina"
+  expt_name: "DUDE"
+  wandb_project: "vinaAL"
+  project_path: "./runs"
+  data_dir: ""            # or export VINAL_DATA_DIR
+  code_path: "."          # repository root
+  env_name: ""            # optional legacy field
+
+al_params:
+  acquisition_function: "bald"
+  initial_budget: 50
+  al_budget: 100
+  n_iterations: 30
+  drop_db: false
+  drop_db_recall: true
+  model_retrain: true
+  test_rand_samples: false
+  final_docking: true
+  final_docking_top_k: 20000
+  final_docking_tolerance: 0.1
+  clear_prev_iterations: false
+  clear_iter_model_files: false
+  clear_iter_remove_vina_results: false
+
+compute_params:
+  mode: "local"           # local | slurm
+  num_gpus: 1
+  slurm_partition: "gpu"
+  slurm_time_docking: "48:00:00"
+  slurm_time_inference: "24:00:00"
+  slurm_mem_docking: "50000M"
+  slurm_mem_inference: "20000M"
+  slurm_exclude_nodes: ""
+
+model_hps:
+  n_epochs: 40
+  lr: 0.0001
+  batch_size: 512
+  patience: 3
+  optimizer: "adam"
+  docking_dir: ""         # or export VINAL_DOCKING_DIR
+  vina_path: ""           # or export QUICKVINA_PATH
+  opencl_binary_path: ""  # or export VINAL_OPENCL_PATH
+  use_precomputed_scores: true
+
+threshold_params:
+  fixed_cutoff: true
+  given_cutoff: -6.5
