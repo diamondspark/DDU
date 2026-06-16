@@ -743,12 +743,12 @@ pytest tests/unit/test_acquisition.py -v
 If you use DDU in your research, please cite:
 
 ```bibtex
-@article{ddu2024,
-  title   = {TODO: Paper title},
-  author  = {TODO: Authors},
-  journal = {TODO: Venue},
-  year    = {TODO: Year},
-  url     = {TODO: URL}
+@article{pandey2026deep,
+  title={Deep docking, part 2: an amplified DDU platform for ultra-large virtual screening},
+  author={Pandey, Mohit and Sajed, Tanvir and Semenov, Ivan and Zhang, Renfei and Ban, Fuqiang and Manskaia, Ekaterina and Ester, Martin and Cherkasov, Artem},
+  journal={Chemical Science},
+  year={2026},
+  publisher={Royal Society of Chemistry}
 }
 ```
 
